@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block title %}New trip - TripCast{% endblock %}
+{% block content %}
+<h3 class="mb-3">Plan a new trip</h3>
+<div class="card p-4">
+  <form method="post" id="trip-form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label" for="{{ form.name.id_for_label }}">Trip name</label>
+        {{ form.name }}
+        {% for e in form.name.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-md-6 position-relative">
+        <label class="form-label" for="id_destination">Destination</label>
+        {{ form.destination }}
+        {{ form.country }}{{ form.latitude }}{{ form.longitude }}
+        <div id="suggestions" class="list-group position-absolute w-100 shadow-sm" style="z-index: 10;"></div>
+        <div id="geo-status" class="form-text">Pick a suggestion so the map and forecast use the exact place.</div>
+        {% for e in form.destination.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Start date</label>
+        {{ form.start_date }}
+        {% for e in form.start_date.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">End date</label>
+        {{ form.end_date }}
+        {% for e in form.end_date.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Travellers</label>
+        {{ form.travellers }}
+        {% for e in form.travellers.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+    </div>
+    <button class="btn btn-dark mt-4">Create trip</button>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const input = document.getElementById('id_destination');
+  const box = document.getElementById('suggestions');
+  const status = document.getElementById('geo-status');
+  const lat = document.getElementById('id_latitude');
+  const lon = document.getElementById('id_longitude');
+  const country = document.getElementById('id_country');
+  let timer = null;
+
+  function clearBox() { box.innerHTML = ''; }
+
+  input.addEventListener('input', () => {
+    // typing again means the previous pick no longer applies
+    lat.value = ''; lon.value = ''; country.value = '';
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) { clearBox(); return; }
+    timer = setTimeout(async () => {
+      try {
+        const res = await fetch('{% url "geocode" %}?q=' + encodeURIComponent(q));
+        const data = await res.json();
+        clearBox();
+        if (!res.ok) { status.textContent = data.error || 'Search is unavailable right now.'; return; }
+        status.textContent = data.results.length ? 'Pick a suggestion so the map and forecast use the exact place.' : 'No matching city found.';
+        data.results.forEach(r => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'list-group-item list-group-item-action';
+          btn.textContent = [r.name, r.region, r.country].filter(Boolean).join(', ');
+          btn.addEventListener('click', () => {
+            input.value = r.name;
+            lat.value = r.latitude; lon.value = r.longitude; country.value = r.country;
+            status.textContent = 'Selected: ' + btn.textContent;
+            clearBox();
+          });
+          box.appendChild(btn);
+        });
+      } catch (e) {
+        status.textContent = 'Search is unavailable right now. You can still type a city and submit.';
+      }
+    }, 300);
+  });
+  document.addEventListener('click', e => { if (!box.contains(e.target) && e.target !== input) clearBox(); });
+</script>
+{% endblock %}

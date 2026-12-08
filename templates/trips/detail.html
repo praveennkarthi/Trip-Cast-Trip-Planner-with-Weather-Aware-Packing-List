@@ -1,0 +1,193 @@
+{% extends 'base.html' %}
+{% block title %}{{ trip.name }} - TripCast{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<a href="{% url 'trip_list' %}" class="small">&larr; All trips</a>
+<div class="d-flex flex-wrap justify-content-between align-items-start mt-2 mb-3 gap-2">
+  <div>
+    <h3 class="mb-0">{{ trip.name }}</h3>
+    <div class="text-muted">{{ trip.destination }}{% if trip.country %}, {{ trip.country }}{% endif %}
+      &middot; {{ trip.start_date|date:"d M Y" }} &ndash; {{ trip.end_date|date:"d M Y" }}
+      &middot; {{ trip.days }} day{{ trip.days|pluralize }} &middot; {{ trip.travellers }} traveller{{ trip.travellers|pluralize }}</div>
+  </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-outline-secondary btn-sm" id="copy-link" data-url="{% url 'trip_share' trip.share_token %}">Copy share link</button>
+    <form method="post" action="{% url 'trip_delete' trip.pk %}" onsubmit="return confirm('Delete this trip?');">
+      {% csrf_token %}<button class="btn btn-outline-danger btn-sm">Delete</button>
+    </form>
+  </div>
+</div>
+
+<div class="card p-3 mb-3">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="mb-0">Weather forecast</h6>
+    <form method="post" action="{% url 'forecast_refresh' trip.pk %}">{% csrf_token %}
+      <button class="btn btn-sm btn-outline-dark">Refresh</button>
+    </form>
+  </div>
+  {% include 'trips/_forecast.html' %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="mb-0">Packing list</h6>
+        <form method="post" action="{% url 'packing_generate' trip.pk %}">{% csrf_token %}
+          <button class="btn btn-sm btn-outline-dark" title="Adds items for the latest forecast. Your own and packed items stay.">Update from forecast</button>
+        </form>
+      </div>
+      <div class="progress mb-1" style="height: 14px;">
+        <div class="progress-bar bg-success" id="pack-bar" style="width: {{ percent }}%"></div>
+      </div>
+      <div class="small text-muted mb-3"><span id="pack-done">{{ packed }}</span> / <span id="pack-total">{{ total_items }}</span> packed</div>
+
+      {% for category, items in packing_groups %}
+        <div class="fw-semibold small text-uppercase text-muted mt-2">{{ category }}</div>
+        {% for item in items %}
+          <div class="d-flex justify-content-between align-items-center py-1 border-bottom">
+            <div class="form-check mb-0">
+              <input class="form-check-input pack-toggle" type="checkbox" id="item-{{ item.pk }}"
+                     data-url="{% url 'packing_toggle' trip.pk item.pk %}" {% if item.is_packed %}checked{% endif %}>
+              <label class="form-check-label {% if item.is_packed %}packed-label{% endif %}" for="item-{{ item.pk }}">{{ item.name }}</label>
+            </div>
+            <form method="post" action="{% url 'packing_delete' trip.pk item.pk %}">{% csrf_token %}
+              <button class="btn btn-sm btn-link text-danger p-0" title="Remove">&times;</button>
+            </form>
+          </div>
+        {% endfor %}
+      {% empty %}
+        <p class="text-muted">No items yet.</p>
+      {% endfor %}
+
+      <form method="post" action="{% url 'packing_add' trip.pk %}" class="row g-2 mt-3">
+        {% csrf_token %}
+        <div class="col-7"><input name="name" class="form-control form-control-sm" placeholder="Add your own item" required></div>
+        <div class="col-3"><input name="category" class="form-control form-control-sm" placeholder="Category"></div>
+        <div class="col-2"><button class="btn btn-sm btn-dark w-100">Add</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card p-3 mb-3">
+      <h6>Map</h6>
+      <div id="map"></div>
+      <p class="small text-muted mt-2 mb-2">Click the map to pick a spot, name it, and add it to your places.</p>
+      <form method="post" action="{% url 'place_add' trip.pk %}" class="row g-2">
+        {% csrf_token %}
+        <input type="hidden" name="latitude" id="place-lat">
+        <input type="hidden" name="longitude" id="place-lon">
+        <div class="col-8"><input name="name" class="form-control form-control-sm" placeholder="Place name" required></div>
+        <div class="col-4"><button class="btn btn-sm btn-dark w-100">Add place</button></div>
+      </form>
+      <ul class="list-group list-group-flush mt-2">
+        {% for p in places %}
+          <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+            <span>{{ forloop.counter }}. {{ p.name }}</span>
+            <form method="post" action="{% url 'place_delete' trip.pk p.pk %}">{% csrf_token %}
+              <button class="btn btn-sm btn-link text-danger p-0">&times;</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="card p-3">
+      <div class="d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Budget</h6>
+        <span class="fw-bold">{{ expense_total|floatformat:2 }}</span>
+      </div>
+      {% if expense_data %}<div style="max-width: 260px; margin: 0 auto;"><canvas id="expense-chart"></canvas></div>{% endif %}
+      <form method="post" action="{% url 'expense_add' trip.pk %}" class="row g-2 mt-2">
+        {% csrf_token %}
+        <div class="col-4">{{ expense_form.category }}</div>
+        <div class="col-4"><input name="description" class="form-control form-control-sm" placeholder="Note"></div>
+        <div class="col-2"><input name="amount" type="number" step="0.01" min="0.01" class="form-control form-control-sm" placeholder="Amount" required></div>
+        <div class="col-2"><button class="btn btn-sm btn-dark w-100">Add</button></div>
+      </form>
+      {% for e in expenses %}
+        <div class="d-flex justify-content-between align-items-center border-bottom py-1 small">
+          <span>{{ e.category }}{% if e.description %} &middot; {{ e.description }}{% endif %}</span>
+          <span>{{ e.amount }}
+            <form method="post" action="{% url 'expense_delete' trip.pk e.pk %}" class="d-inline">{% csrf_token %}
+              <button class="btn btn-sm btn-link text-danger p-0">&times;</button>
+            </form>
+          </span>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{{ map_places|json_script:"map-places" }}
+{{ expense_labels|json_script:"expense-labels" }}
+{{ expense_data|json_script:"expense-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  // ---- map ----
+  const places = JSON.parse(document.getElementById('map-places').textContent);
+  const map = L.map('map').setView([{{ trip.latitude|stringformat:"f" }}, {{ trip.longitude|stringformat:"f" }}], 11);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin',
+      attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+  const homeEl = document.createElement('div'); homeEl.textContent = "{{ trip.destination|escapejs }}";
+  L.circleMarker([{{ trip.latitude|stringformat:"f" }}, {{ trip.longitude|stringformat:"f" }}], { radius: 8, color: '#0d6efd' })
+    .addTo(map).bindPopup(homeEl);
+  places.forEach(p => {
+    const el = document.createElement('div'); el.textContent = p.name;
+    L.marker([p.lat, p.lon]).addTo(map).bindPopup(el);
+  });
+  let pick = null;
+  map.on('click', e => {
+    document.getElementById('place-lat').value = e.latlng.lat.toFixed(6);
+    document.getElementById('place-lon').value = e.latlng.lng.toFixed(6);
+    if (pick) map.removeLayer(pick);
+    pick = L.circleMarker(e.latlng, { radius: 7, color: '#dc3545' }).addTo(map);
+  });
+  document.querySelector('form[action$="places/add/"]').addEventListener('submit', e => {
+    if (!document.getElementById('place-lat').value) { e.preventDefault(); alert('Click the map first to pick a spot.'); }
+  });
+
+  // ---- packing checkboxes (AJAX, no page reload) ----
+  const csrf = document.querySelector('meta[name="csrf-token"]').content;
+  document.querySelectorAll('.pack-toggle').forEach(box => {
+    box.addEventListener('change', async () => {
+      try {
+        const res = await fetch(box.dataset.url, { method: 'POST', headers: { 'X-CSRFToken': csrf } });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        document.getElementById('pack-bar').style.width = data.percent + '%';
+        document.getElementById('pack-done').textContent = data.done;
+        document.getElementById('pack-total').textContent = data.total;
+        box.nextElementSibling.classList.toggle('packed-label', data.packed);
+      } catch (err) {
+        box.checked = !box.checked;
+        alert('Could not save. Please try again.');
+      }
+    });
+  });
+
+  // ---- expense chart ----
+  const labels = JSON.parse(document.getElementById('expense-labels').textContent);
+  const values = JSON.parse(document.getElementById('expense-data').textContent);
+  if (values.length) {
+    new Chart(document.getElementById('expense-chart'), {
+      type: 'doughnut',
+      data: { labels: labels, datasets: [{ data: values,
+        backgroundColor: ['#0d6efd', '#20c997', '#ffc107', '#dc3545', '#6f42c1', '#6c757d'] }] },
+      options: { plugins: { legend: { position: 'bottom' } } }
+    });
+  }
+
+  // ---- copy share link ----
+  document.getElementById('copy-link').addEventListener('click', async e => {
+    const url = window.location.origin + e.target.dataset.url;
+    try { await navigator.clipboard.writeText(url); e.target.textContent = 'Link copied'; }
+    catch (err) { prompt('Copy this link:', url); }
+  });
+</script>
+{% endblock %}

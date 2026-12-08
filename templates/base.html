@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}TripCast{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  {% block head %}{% endblock %}
+  <style>
+    body { background: #f4f7fb; }
+    .navbar-brand span { color: #4dc3ff; }
+    .card { border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    .day-card { min-width: 118px; }
+    .day-scroll { display: flex; gap: .6rem; overflow-x: auto; padding-bottom: .4rem; }
+    #map { height: 360px; border-radius: .5rem; }
+    .packed-label { text-decoration: line-through; color: #888; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+  <div class="container">
+    <a class="navbar-brand fw-bold" href="{% url 'trip_list' %}">Trip<span>Cast</span></a>
+    {% if user.is_authenticated %}
+    <div class="d-flex align-items-center gap-2 ms-auto">
+      <a class="btn btn-sm btn-info" href="{% url 'trip_create' %}">+ New trip</a>
+      <form method="post" action="{% url 'logout' %}" class="d-flex align-items-center gap-2 mb-0">
+        {% csrf_token %}
+        <span class="text-light small">{{ user.username }}</span>
+        <button class="btn btn-outline-light btn-sm">Logout</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</nav>
+
+<main class="container pb-5">
+  {% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

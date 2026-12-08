@@ -1,0 +1,13 @@
+{% if forecast %}
+<div class="day-scroll">
+  {% for d in forecast %}
+    <div class="card day-card p-2 text-center">
+      <div class="small text-muted">{{ d.date|date:"D, d M" }}</div>
+      <div class="fw-bold">{{ d.temp_max|floatformat:0 }}&deg; <span class="text-muted fw-normal">/ {{ d.temp_min|floatformat:0 }}&deg;</span></div>
+      <div><span class="badge text-bg-{{ d.rain_class }}">Rain {{ d.rain_percent }}%</span></div>
+    </div>
+  {% endfor %}
+</div>
+{% else %}
+<p class="text-muted mb-0">No forecast yet. Forecasts are available up to about 15 days before the trip.</p>
+{% endif %}

@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}{{ trip.name }} - TripCast{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<div class="mb-3">
+  <h3 class="mb-0">{{ trip.name }}</h3>
+  <div class="text-muted">{{ trip.destination }}{% if trip.country %}, {{ trip.country }}{% endif %}
+    &middot; {{ trip.start_date|date:"d M Y" }} &ndash; {{ trip.end_date|date:"d M Y" }} &middot; shared read-only</div>
+</div>
+
+<div class="card p-3 mb-3">
+  <h6>Weather forecast</h6>
+  {% include 'trips/_forecast.html' %}
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card p-3 h-100">
+      <h6>Packing list <span class="text-muted small">({{ packed }} / {{ total_items }} packed)</span></h6>
+      {% for category, items in packing_groups %}
+        <div class="fw-semibold small text-uppercase text-muted mt-2">{{ category }}</div>
+        {% for item in items %}
+          <div class="py-1 border-bottom {% if item.is_packed %}packed-label{% endif %}">{% if item.is_packed %}&#10003; {% endif %}{{ item.name }}</div>
+        {% endfor %}
+      {% empty %}<p class="text-muted">No items.</p>{% endfor %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card p-3">
+      <h6>Map</h6>
+      <div id="map"></div>
+      <ul class="list-group list-group-flush mt-2">
+        {% for p in places %}<li class="list-group-item px-0">{{ forloop.counter }}. {{ p.name }}</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{{ map_places|json_script:"map-places" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const places = JSON.parse(document.getElementById('map-places').textContent);
+  const map = L.map('map').setView([{{ trip.latitude|stringformat:"f" }}, {{ trip.longitude|stringformat:"f" }}], 11);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin',
+      attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+  places.forEach(p => {
+    const el = document.createElement('div'); el.textContent = p.name;
+    L.marker([p.lat, p.lon]).addTo(map).bindPopup(el);
+  });
+</script>
+{% endblock %}

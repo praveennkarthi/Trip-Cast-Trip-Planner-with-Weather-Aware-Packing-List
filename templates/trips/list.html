@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}My trips - TripCast{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0">My trips</h3>
+  <a href="{% url 'trip_create' %}" class="btn btn-dark">+ New trip</a>
+</div>
+<div class="row g-3">
+  {% for trip in trips %}
+    <div class="col-md-6 col-lg-4">
+      <div class="card h-100 p-3">
+        <h5 class="mb-1"><a href="{% url 'trip_detail' trip.pk %}" class="text-decoration-none">{{ trip.name }}</a></h5>
+        <div class="text-muted">{{ trip.destination }}{% if trip.country %}, {{ trip.country }}{% endif %}</div>
+        <div class="small mt-2">{{ trip.start_date|date:"d M Y" }} &ndash; {{ trip.end_date|date:"d M Y" }}
+          &middot; {{ trip.days }} day{{ trip.days|pluralize }} &middot; {{ trip.travellers }} traveller{{ trip.travellers|pluralize }}</div>
+        <div class="small text-muted mt-1">{{ trip.item_count }} items on the packing list</div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="col-12">
+      <div class="card p-4 text-center">
+        <h5>No trips yet</h5>
+        <p class="text-muted mb-3">Pick a destination and dates. TripCast fetches the forecast and builds a packing list for you.</p>
+        <div><a href="{% url 'trip_create' %}" class="btn btn-dark">Plan your first trip</a></div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}
